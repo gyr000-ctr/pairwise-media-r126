@@ -12,6 +12,27 @@ cd spawnband && python -m pytest tests -q
 
 初始 15 failed（实现前）。仅使用 Python 标准库。
 
+## 实现状态
+
+已实现，`python -m pytest tests -q` 共 52 passed（原 15 个契约用例 + 37 个全约束用例）。
+
+核心设计（`spawnband/core.py`，仅用 `math`/`random`/`bisect`）：
+
+- **环形带 + 角度扇区**：半径按环带面积均匀采样（`r=sqrt(U*(r_out²-r_in²)+r_in²)`），
+  角度在按权重选中的扇区内连续均匀采样；
+- **占用反馈权重**：`w_i ∝ 1/(1+occ_i)` 归一化，残差修正保证和恒为 1
+  （误差 0），权重对占用度严格单调（低占用扇区权重更高）；
+  支持占用向量、单点 `observe`、点坐标列表三种反馈形式；
+- **最小间距**：空间哈希（格边长 = spacing）均摊 O(n) 拒绝采样，逐对可测；
+- **拒绝回退**：尝试超上限或连续 200 次被拒即熔断，回退到与随机数无关的
+  确定性笛卡尔格子（与环带求交，扫描顺序固定，逐位可复现）；随机阶段采用
+  自适应预算，请求越接近容量上限越给格子让路；
+- **卡方**：扇区内连续均匀角度，扇区数增加时角度分布始终通过均匀性检验；
+- **性能**：10 万次采样实测约 20 ms（预算 600 ms）；
+- **可区分异常**：`InvalidRadiusError` / `InvalidSpacingError` /
+  `InvalidSectorError` / `InvalidCountError` / `InsufficientSpaceError`，
+  均继承 `SpawnBandError` 与 `ValueError`。
+
 ## 字段
 
 - 所属领域：游戏、图形与多媒体
